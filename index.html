@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jogo - Passa ou Repassa</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: #f1f5f9;
+            overflow-x: hidden;
+        }
+
+        /* Cores das Equipes */
+        .team-1-bg { background-color: #004587; }
+        .team-1-text { color: #004587; }
+        .team-1-border { border-color: #004587; }
+        
+        .team-2-bg { background-color: #f39200; }
+        .team-2-text { color: #f39200; }
+        .team-2-border { border-color: #f39200; }
+
+        /* Animações */
+        .pop-in {
+            animation: popIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .pulse-active {
+            animation: pulseShadow 2s infinite;
+        }
+        @keyframes pulseShadow {
+            0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(255, 255, 255, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+        }
+
+        .option-btn {
+            transition: all 0.2s ease;
+        }
+        .option-btn:hover {
+            transform: translateY(-3px) scale(1.01);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        .option-btn:active {
+            transform: translateY(1px);
+        }
+
+        /* Overlay de feedback */
+        #feedback-overlay {
+            backdrop-filter: blur(5px);
+            transition: opacity 0.3s ease;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- TELA INICIAL -->
+    <div id="start-screen" class="flex-1 flex flex-col items-center justify-center p-6 bg-slate-900 text-white relative overflow-hidden">
+        <div class="absolute w-96 h-96 bg-blue-600 rounded-full blur-[100px] opacity-30 top-10 left-10"></div>
+        <div class="absolute w-96 h-96 bg-orange-500 rounded-full blur-[100px] opacity-30 bottom-10 right-10"></div>
+        
+        <div class="z-10 text-center pop-in space-y-6 max-w-xl">
+            <h1 class="text-5xl md:text-7xl font-black uppercase tracking-tight">
+                <span class="text-[#004587] drop-shadow-lg">Passa</span> 
+                <span class="text-white text-3xl md:text-5xl">ou</span> 
+                <span class="text-[#f39200] drop-shadow-lg">Repassa</span>
+            </h1>
+            <p class="text-lg text-slate-300 font-medium">Batalha do Conhecimento: Equipe Azul vs. Equipe Laranja</p>
+            
+            <button onclick="startGame()" class="mt-8 px-10 py-4 bg-gradient-to-r from-[#004587] to-[#f39200] text-white text-xl font-bold uppercase rounded-full shadow-xl hover:scale-105 transition-transform">
+                Iniciar Jogo
+            </button>
+        </div>
+    </div>
+
+    <!-- TELA DO JOGO -->
+    <div id="game-screen" class="hidden flex-1 flex flex-col relative">
+        
+        <!-- HEADER / PLACAR -->
+        <header class="bg-slate-900 text-white p-4 shadow-lg flex justify-between items-center z-10">
+            <!-- Equipe 1 (Azul) -->
+            <div id="score-box-0" class="flex items-center gap-4 bg-slate-800 p-3 pr-6 rounded-full border-2 team-1-border transition-all">
+                <div class="w-12 h-12 rounded-full team-1-bg flex items-center justify-center text-2xl font-black shadow-inner">A</div>
+                <div class="text-center">
+                    <p class="text-[10px] uppercase tracking-widest text-slate-400">Equipe Azul</p>
+                    <p id="score-0" class="text-3xl font-black leading-none">0</p>
+                </div>
+            </div>
+
+            <!-- Rodada -->
+            <div class="text-center hidden md:block">
+                <p class="text-xs uppercase tracking-widest text-slate-400">Rodada</p>
+                <p id="round-counter" class="text-xl font-bold">1/10</p>
+            </div>
+
+            <!-- Equipe 2 (Laranja) -->
+            <div id="score-box-1" class="flex items-center gap-4 bg-slate-800 p-3 pl-6 rounded-full border-2 border-transparent transition-all">
+                <div class="text-center">
+                    <p class="text-[10px] uppercase tracking-widest text-slate-400">Equipe Laranja</p>
+                    <p id="score-1" class="text-3xl font-black leading-none">0</p>
+                </div>
+                <div class="w-12 h-12 rounded-full team-2-bg flex items-center justify-center text-2xl font-black shadow-inner">L</div>
+            </div>
+        </header>
+
+        <!-- ÁREA DA PERGUNTA -->
+        <main class="flex-1 flex flex-col items-center p-4 md:p-8 relative z-0">
+            
+            <!-- Indicador de Vez -->
+            <div id="turn-indicator" class="mb-6 px-6 py-2 rounded-full text-white font-black uppercase tracking-widest shadow-lg pop-in team-1-bg pulse-active">
+                Vez da Equipe Azul
+            </div>
+
+            <!-- Status da Pergunta (Normal, Passou, Repassou) -->
+            <div id="question-status" class="text-sm font-bold uppercase tracking-wider text-slate-500 mb-2 h-5">
+                Valendo 1 Ponto!
+            </div>
+
+            <!-- Card da Pergunta -->
+            <div class="w-full max-w-3xl bg-white rounded-3xl shadow-xl p-6 md:p-10 mb-8 border border-slate-200">
+                <h2 id="question-text" class="text-xl md:text-3xl font-black text-slate-800 text-center leading-tight mb-8">
+                    Carregando pergunta...
+                </h2>
+
+                <!-- Opções -->
+                <div id="options-container" class="grid grid-cols-1 gap-4">
+                    <!-- Botões gerados via JS -->
+                </div>
+            </div>
+
+            <!-- Ações: Passar / Repassar -->
+            <div id="action-buttons" class="flex gap-4">
+                <button id="btn-pass" onclick="handlePass()" class="px-8 py-4 bg-slate-200 text-slate-700 font-bold uppercase rounded-2xl border-2 border-slate-300 hover:bg-slate-300 transition-colors shadow-sm text-lg flex items-center gap-2">
+                    <span>Passar Pergunta</span>
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"></path></svg>
+                </button>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- TELA FINAL -->
+    <div id="end-screen" class="hidden flex-1 flex-col items-center justify-center p-6 bg-slate-900 text-white relative z-50">
+        <div class="text-center pop-in space-y-6">
+            <h1 class="text-4xl md:text-6xl font-black uppercase text-yellow-400">Fim de Jogo!</h1>
+            <h2 id="winner-text" class="text-2xl md:text-4xl font-bold">A Equipe Azul Venceu!</h2>
+            
+            <div class="flex justify-center gap-8 my-8">
+                <div class="text-center">
+                    <p class="text-lg text-slate-400 uppercase">Azul</p>
+                    <p id="final-score-0" class="text-5xl font-black team-1-text">0</p>
+                </div>
+                <div class="text-center">
+                    <p class="text-lg text-slate-400 uppercase">Laranja</p>
+                    <p id="final-score-1" class="text-5xl font-black team-2-text">0</p>
+                </div>
+            </div>
+
+            <button onclick="location.reload()" class="px-8 py-3 bg-white text-slate-900 font-bold uppercase rounded-full hover:bg-slate-200 transition-colors">
+                Jogar Novamente
+            </button>
+        </div>
+    </div>
+
+    <!-- OVERLAY DE FEEDBACK (CERTO/ERRADO) -->
+    <div id="feedback-overlay" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+        <div id="feedback-card" class="bg-white rounded-3xl p-10 text-center max-w-md w-full mx-4 transform scale-90 transition-transform duration-300">
+            <div id="feedback-icon" class="text-6xl mb-4">✅</div>
+            <h2 id="feedback-title" class="text-3xl font-black mb-2 text-slate-800">Certa Resposta!</h2>
+            <p id="feedback-desc" class="text-slate-600 font-medium text-lg mb-8">+1 Ponto para a Equipe Azul</p>
+            <button onclick="nextQuestion()" class="w-full py-4 bg-slate-900 text-white font-bold uppercase rounded-xl hover:bg-slate-800">
+                Próxima Pergunta
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /* ================================================================
+        COLOQUE SUAS PERGUNTAS AQUI
+        ================================================================
+        Basta copiar o formato abaixo. O 'answer' é o índice da resposta correta (0, 1, 2 ou 3).
+        */
+        const allQuestions = [
+            {
+                q: "Qual frase apresenta o uso correto dos 'Porquês'?",
+                options: ["Por que você não foi?", "Porquê você não foi?", "Porque você não foi?", "Por quê você não foi?"],
+                answer: 0
+            },
+            {
+                q: "Identifique o pleonasmo vicioso:",
+                options: ["Subir a montanha.", "Entrar para dentro.", "Chorou lágrimas de dor.", "Sorriu um sorriso amarelo."],
+                answer: 1
+            },
+            {
+                q: "Quando devemos usar 'Aonde'?",
+                options: ["Para indicar um lugar fixo.", "Para indicar tempo.", "Para indicar movimento/destino.", "Como sinônimo de 'qualquer lugar'."],
+                answer: 2
+            },
+            {
+                q: "Qual a diferença básica entre MAS e MAIS?",
+                options: ["Ambos indicam soma.", "Mas indica intensidade, Mais indica oposição.", "Ambos indicam oposição.", "Mas indica oposição, Mais indica adição/intensidade."],
+                answer: 3
+            },
+            {
+                q: "Qual destas frases contém cacofonia?",
+                options: ["Eu vi ela na rua.", "Vou comprar maçãs.", "A casa é muito bonita.", "Sempre estudo muito."],
+                answer: 0
+            },
+            {
+                q: "Complete: 'Não fomos ao parque ______ estava chovendo.'",
+                options: ["por que", "porque", "porquê", "por quê"],
+                answer: 1
+            },
+            {
+                q: "Assinale a alternativa em que a vírgula foi usada corretamente:",
+                options: ["João, comprou, um carro.", "João comprou, um carro.", "João comprou um carro, ontem.", "Ontem, João comprou um carro."],
+                answer: 3
+            },
+            {
+                q: "O que caracteriza o 'Gerundismo'?",
+                options: ["Uso do verbo no infinitivo.", "Ação que está acontecendo no momento.", "Excesso e mau uso do gerúndio para ações futuras simples.", "Ação que já foi concluída no passado."],
+                answer: 2
+            }
+        ];
+
+        /* Variáveis de Estado do Jogo */
+        let gameQuestions = [];
+        let currentQuestionIndex = 0;
+        let scores = [0, 0]; // [Azul, Laranja]
+        let turn = 0; // 0 = Azul, 1 = Laranja
+        
+        // 0: Normal, 1: Passou (vez do outro), 2: Repassou (vez do 1º responder obrigatório)
+        let passState = 0; 
+        
+        const MAX_ROUNDS = 8; // Número de rodadas (perguntas) por partida
+
+        /* Elementos DOM */
+        const screens = {
+            start: document.getElementById('start-screen'),
+            game: document.getElementById('game-screen'),
+            end: document.getElementById('end-screen')
+        };
+        const dom = {
+            qText: document.getElementById('question-text'),
+            options: document.getElementById('options-container'),
+            turnInd: document.getElementById('turn-indicator'),
+            qStatus: document.getElementById('question-status'),
+            btnPass: document.getElementById('btn-pass'),
+            score0: document.getElementById('score-0'),
+            score1: document.getElementById('score-1'),
+            scoreBox0: document.getElementById('score-box-0'),
+            scoreBox1: document.getElementById('score-box-1'),
+            round: document.getElementById('round-counter')
+        };
+
+        /* Funções Utilitárias */
+        function shuffleArray(array) {
+            let curId = array.length;
+            while (0 !== curId) {
+                let randId = Math.floor(Math.random() * curId);
+                curId -= 1;
+                let tmp = array[curId];
+                array[curId] = array[randId];
+                array[randId] = tmp;
+            }
+            return array;
+        }
+
+        /* Lógica do Jogo */
+        function startGame() {
+            // Seleciona e embaralha perguntas
+            let shuffled = shuffleArray([...allQuestions]);
+            gameQuestions = shuffled.slice(0, MAX_ROUNDS);
+            
+            scores = [0, 0];
+            currentQuestionIndex = 0;
+            turn = 0; // Equipe Azul começa
+
+            screens.start.classList.add('hidden');
+            screens.game.classList.remove('hidden');
+            
+            updateScoreboard();
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            passState = 0; // Reseta o estado de passe
+            updateUI();
+
+            const q = gameQuestions[currentQuestionIndex];
+            dom.round.innerText = `${currentQuestionIndex + 1}/${gameQuestions.length}`;
+            dom.qText.innerText = q.q;
+            
+            dom.options.innerHTML = '';
+            q.options.forEach((opt, index) => {
+                const btn = document.createElement('button');
+                btn.className = `option-btn w-full text-left p-4 rounded-xl border-2 border-slate-200 bg-slate-50 text-slate-700 font-bold hover:bg-white focus:outline-none`;
+                btn.innerHTML = `<span class="inline-block w-8 h-8 bg-slate-200 text-center leading-8 rounded-lg mr-3">${String.fromCharCode(65 + index)}</span> ${opt}`;
+                btn.onclick = () => checkAnswer(index);
+                dom.options.appendChild(btn);
+            });
+        }
+
+        function updateUI() {
+            // Atualiza cores e texto do indicador de turno
+            dom.turnInd.className = `mb-6 px-6 py-2 rounded-full text-white font-black uppercase tracking-widest shadow-lg pop-in pulse-active ${turn === 0 ? 'team-1-bg' : 'team-2-bg'}`;
+            dom.turnInd.innerText = `Vez da Equipe ${turn === 0 ? 'Azul' : 'Laranja'}`;
+
+            // Destaca caixa de score ativa
+            if(turn === 0) {
+                dom.scoreBox0.classList.add('team-1-border');
+                dom.scoreBox0.classList.remove('border-transparent');
+                dom.scoreBox1.classList.remove('team-2-border');
+                dom.scoreBox1.classList.add('border-transparent');
+            } else {
+                dom.scoreBox1.classList.add('team-2-border');
+                dom.scoreBox1.classList.remove('border-transparent');
+                dom.scoreBox0.classList.remove('team-1-border');
+                dom.scoreBox0.classList.add('border-transparent');
+            }
+
+            // Atualiza botões de Passar/Repassar
+            dom.btnPass.style.display = 'flex';
+            if (passState === 0) {
+                dom.qStatus.innerText = "Valendo 1 Ponto!";
+                dom.qStatus.className = "text-sm font-bold uppercase tracking-wider text-slate-500 mb-2 h-5";
+                dom.btnPass.innerHTML = `<span>Passar</span> <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"></path></svg>`;
+            } else if (passState === 1) {
+                dom.qStatus.innerText = "A equipe adversária passou a pergunta!";
+                dom.qStatus.className = "text-sm font-bold uppercase tracking-wider text-blue-500 mb-2 h-5 pop-in";
+                dom.btnPass.innerHTML = `<svg class="w-5 h-5 transform rotate-180" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 5l7 7-7 7M5 5l7 7-7 7"></path></svg> <span>Repassar</span>`;
+            } else if (passState === 2) {
+                dom.qStatus.innerText = "A pergunta foi repassada! Resposta Obrigatória.";
+                dom.qStatus.className = "text-sm font-bold uppercase tracking-wider text-red-500 mb-2 h-5 pop-in";
+                dom.btnPass.style.display = 'none'; // Não pode passar mais
+            }
+        }
+
+        function handlePass() {
+            if (passState === 0) {
+                // Passou
+                passState = 1;
+                turn = turn === 0 ? 1 : 0; // Troca turno
+            } else if (passState === 1) {
+                // Repassou
+                passState = 2;
+                turn = turn === 0 ? 1 : 0; // Volta o turno
+            }
+            updateUI();
+        }
+
+        function checkAnswer(selectedIndex) {
+            const q = gameQuestions[currentQuestionIndex];
+            const isCorrect = (selectedIndex === q.answer);
+            
+            // Regra Clássica: Se errar, o ponto vai para a equipe adversária
+            let winningTeam = isCorrect ? turn : (turn === 0 ? 1 : 0);
+            scores[winningTeam]++;
+
+            showFeedback(isCorrect, winningTeam);
+            updateScoreboard();
+        }
+
+        function updateScoreboard() {
+            dom.score0.innerText = scores[0];
+            dom.score1.innerText = scores[1];
+        }
+
+        /* Sistema de Feedback (Overlay) */
+        function showFeedback(isCorrect, winningTeam) {
+            const overlay = document.getElementById('feedback-overlay');
+            const card = document.getElementById('feedback-card');
+            const icon = document.getElementById('feedback-icon');
+            const title = document.getElementById('feedback-title');
+            const desc = document.getElementById('feedback-desc');
+            const teamName = winningTeam === 0 ? 'Azul' : 'Laranja';
+            const teamColor = winningTeam === 0 ? 'text-[#004587]' : 'text-[#f39200]';
+
+            if (isCorrect) {
+                icon.innerText = "✅";
+                title.innerText = "Certa Resposta!";
+                title.className = "text-3xl font-black mb-2 text-emerald-600";
+                desc.innerHTML = `Ponto para a Equipe <span class="font-bold ${teamColor}">${teamName}</span>!`;
+            } else {
+                icon.innerText = "❌";
+                title.innerText = "Resposta Errada!";
+                title.className = "text-3xl font-black mb-2 text-red-600";
+                desc.innerHTML = `O ponto vai para a Equipe <span class="font-bold ${teamColor}">${teamName}</span>!`;
+            }
+
+            overlay.classList.remove('hidden');
+            setTimeout(() => {
+                card.classList.remove('scale-90');
+                card.classList.add('scale-100');
+            }, 10);
+        }
+
+        function nextQuestion() {
+            // Fecha overlay
+            const overlay = document.getElementById('feedback-overlay');
+            const card = document.getElementById('feedback-card');
+            card.classList.remove('scale-100');
+            card.classList.add('scale-90');
+            
+            setTimeout(() => {
+                overlay.classList.add('hidden');
+                
+                currentQuestionIndex++;
+                
+                // O turno natural muda a cada nova pergunta (se a pergunta 1 começou azul, a 2 começa laranja)
+                turn = currentQuestionIndex % 2; 
+
+                if (currentQuestionIndex < gameQuestions.length) {
+                    loadQuestion();
+                } else {
+                    endGame();
+                }
+            }, 200);
+        }
+
+        function endGame() {
+            screens.game.classList.add('hidden');
+            screens.end.classList.remove('hidden');
+            screens.end.classList.add('flex');
+
+            document.getElementById('final-score-0').innerText = scores[0];
+            document.getElementById('final-score-1').innerText = scores[1];
+
+            const winnerText = document.getElementById('winner-text');
+            if (scores[0] > scores[1]) {
+                winnerText.innerHTML = 'A Equipe <span class="text-[#004587]">Azul</span> Venceu!';
+            } else if (scores[1] > scores[0]) {
+                winnerText.innerHTML = 'A Equipe <span class="text-[#f39200]">Laranja</span> Venceu!';
+            } else {
+                winnerText.innerHTML = 'Temos um <span class="text-white">Empate</span>!';
+            }
+        }
+    </script>
+</body>
+</html>
